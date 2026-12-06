@@ -1,0 +1,1212 @@
+
+<!doctype html>
+<html lang="ko" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Franka Panda와 케이블 구동 slit 관절 도구를 결합한 양팔 수술 로봇 플랫폼. 도구 구조, DH 파라미터 기반 기구학 모델링, 그리고 RCM 제약을 만족하는 2단계 역기구학.">
+      
+      
+        <meta name="author" content="Hakyun Lee">
+      
+      
+        <link rel="canonical" href="https://2hyoon0406.github.io/needle-handover-notes/ko/posts/04-panda-surgical-robot/">
+      
+      
+        <link rel="prev" href="../03-coppeliasim-and-dqn/">
+      
+      
+      
+        
+          <link rel="alternate" href="../../../posts/04-panda-surgical-robot/" hreflang="en">
+        
+          <link rel="alternate" href="./" hreflang="ko">
+        
+      
+      
+      <link rel="icon" href="../../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>4. Serial manipulator 기반 수술로봇 플랫폼 구성 및 RCM 제어 - 이학윤 — 연구 노트</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    
+      <link rel="stylesheet" href="../../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="이학윤 — 연구 노트">
+  <meta property="og:title" content="4. Serial manipulator 기반 수술로봇 플랫폼 구성 및 RCM 제어">
+  <meta property="og:description" content="Franka Panda와 케이블 구동 slit 관절 도구를 결합한 양팔 수술 로봇 플랫폼. 도구 구조, DH 파라미터 기반 기구학 모델링, 그리고 RCM 제약을 만족하는 2단계 역기구학.">
+  <meta property="og:url" content="https://2hyoon0406.github.io/needle-handover-notes/ko/posts/04-panda-surgical-robot/">
+  <meta property="og:image" content="https://2hyoon0406.github.io/needle-handover-notes/assets/img/social/og-default.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="628">
+  <meta property="og:locale" content="ko_KR">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="4. Serial manipulator 기반 수술로봇 플랫폼 구성 및 RCM 제어">
+  <meta name="twitter:description" content="Franka Panda와 케이블 구동 slit 관절 도구를 결합한 양팔 수술 로봇 플랫폼. 도구 구조, DH 파라미터 기반 기구학 모델링, 그리고 RCM 제약을 만족하는 2단계 역기구학.">
+  <meta name="twitter:image" content="https://2hyoon0406.github.io/needle-handover-notes/assets/img/social/og-default.jpg">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="deep-orange">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#serial-manipulator-rcm" class="md-skip">
+          콘텐츠로 이동
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="상단/헤더">
+    <a href="../../" title="이학윤 — 연구 노트" class="md-header__button md-logo" aria-label="이학윤 — 연구 노트" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18.41 4 16 6.41v.18L18.41 9H22v2h-4.41L16 9.41V12h-1a2 2 0 0 1-2-2V7.5H9.86c-.09.37-.24.72-.44 1.05L15.18 19H20a2 2 0 0 1 2 2v1H2v-1a2 2 0 0 1 2-2h6.61l-4.69-8.5a4.006 4.006 0 0 1-3.81-3A4 4 0 0 1 5 2.63c2.13-.55 4.31.73 4.86 2.87H13V3a2 2 0 0 1 2-2h1v2.59L17.59 2H22v2zM6 4.5a2 2 0 0 0-2 2 2 2 0 0 0 2 2 2 2 0 0 0 2-2 2 2 0 0 0-2-2"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            이학윤 — 연구 노트
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              4. Serial manipulator 기반 수술로봇 플랫폼 구성 및 RCM 제어
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="deep-orange"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="deep-orange"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="언어설정">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="../../../posts/04-panda-surgical-robot/" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="ko" class="md-select__link">
+              한국어
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="검색" placeholder="검색" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="검색">
+        
+        <button type="reset" class="md-search__icon md-icon" title="지우기" aria-label="지우기" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            검색 초기화
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="네비게이션" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../../" title="이학윤 — 연구 노트" class="md-nav__button md-logo" aria-label="이학윤 — 연구 노트" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18.41 4 16 6.41v.18L18.41 9H22v2h-4.41L16 9.41V12h-1a2 2 0 0 1-2-2V7.5H9.86c-.09.37-.24.72-.44 1.05L15.18 19H20a2 2 0 0 1 2 2v1H2v-1a2 2 0 0 1 2-2h6.61l-4.69-8.5a4.006 4.006 0 0 1-3.81-3A4 4 0 0 1 5 2.63c2.13-.55 4.31.73 4.86 2.87H13V3a2 2 0 0 1 2-2h1v2.59L17.59 2H22v2zM6 4.5a2 2 0 0 0-2 2 2 2 0 0 0 2 2 2 2 0 0 0 2-2 2 2 0 0 0-2-2"/></svg>
+
+    </a>
+    이학윤 — 연구 노트
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    홈
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    시리즈: 강화학습 기반 봉합 바늘 Handover
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    시리즈: 강화학습 기반 봉합 바늘 Handover
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../01-overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. 개요
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../02-gridworld-q-learning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. 최적점 파지를 위한 GridWorld와 Q-learning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../03-coppeliasim-and-dqn/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. CoppeliaSim 시뮬레이션, reward 설계 변경, DQN으로 변경
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Serial manipulator 기반 수술로봇 플랫폼 구성 및 RCM 제어
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Serial manipulator 기반 수술로봇 플랫폼 구성 및 RCM 제어
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="목차">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      목차
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        시리얼 매니퓰레이터와 복강경 수술 툴 조합의 장점
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        복강경 수술 툴의 동작 및 특성
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="복강경 수술 툴의 동작 및 특성">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        복강경 수술 툴의 동작
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        복강경 수술 툴의 특성
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#slit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        slit 관절 기구학 해석
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rcm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        RCM 기구학
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="RCM 기구학">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        가상관절 배치
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-ik" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2단계 IK
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2단계 IK">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-rcm-end-effector" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1단계: 앞단 기구학 해석 (RCM → end-effector)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-base-flange" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2단계: 뒷단 기구학 해석 (base → flange)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        시뮬레이션 검증
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        검증과 계산 시간
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rcm_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        RCM 구동 로봇 테스트
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        정리하며
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="목차">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      목차
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        시리얼 매니퓰레이터와 복강경 수술 툴 조합의 장점
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        복강경 수술 툴의 동작 및 특성
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="복강경 수술 툴의 동작 및 특성">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        복강경 수술 툴의 동작
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        복강경 수술 툴의 특성
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#slit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        slit 관절 기구학 해석
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rcm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        RCM 기구학
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="RCM 기구학">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        가상관절 배치
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-ik" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2단계 IK
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="2단계 IK">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-rcm-end-effector" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1단계: 앞단 기구학 해석 (RCM → end-effector)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-base-flange" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2단계: 뒷단 기구학 해석 (base → flange)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#_6" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        시뮬레이션 검증
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_7" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        검증과 계산 시간
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rcm_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        RCM 구동 로봇 테스트
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#_8" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        정리하며
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="serial-manipulator-rcm">Serial manipulator 기반 수술로봇 플랫폼 구성 및 RCM 제어<a class="headerlink" href="#serial-manipulator-rcm" title="Permanent link">&para;</a></h1>
+<p class="post-meta">시리즈: 강화학습 기반 봉합 바늘 Handover · 8편 중 4편 · 2022년 12월~2023년 작업</p>
+
+<p>3편까지 강화학습 알고리즘과 시뮬레이션을 이용한 검증에 대해서 다뤘습니다.</p>
+<p>이번 편에서는 로봇 구성과 RCM 구현 방법에 대해서 다루겠습니다.</p>
+<p>복강경 수술로봇에는 환부를 중심으로 로봇을 구동하는 것이 필수적입니다. 이를 Remote Center of Motion(RCM)이라 합니다.</p>
+<div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/gymgj6De9Rw" title="RCM control example (YouTube)" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe></div>
+<figcaption>RCM 구동의 예. 영상: "RCM control for iRAM!S eye surgical robot TUM(Technical University of Munich)", Zhou Mingchuan (<a href="https://www.youtube.com/watch?v=gymgj6De9Rw">YouTube</a>)</figcaption>
+
+<p>수술로봇의 RCM 구현 방법은 다양하지만, 크게 두 가지로 나눌 수 있습니다. 하나는 소프트웨어적 방식이고, 다른 하나는 기구 구조를 이용한 방법입니다.</p>
+<p>전자는 대표적으로 CMR Surgical이 있고, 후자는 전통의 강자 Intuitive Surgical이 있습니다.</p>
+<div class="figrow" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+<p><img alt="da Vinci Xi 수술 로봇" src="../../../assets/img/09/davinci-xi.png" />
+<img alt="Versius 수술 로봇의 팔 하나" src="../../../assets/img/09/versius-arm.png" />
+<img alt="Versius로 수술하는 모습" src="../../../assets/img/09/versius-surgery.png" /></p>
+</div>
+<figcaption>왼쪽: 기구 구조로 RCM을 구현한 예, Intuitive Surgical의 da Vinci Xi. 가운데·오른쪽: 소프트웨어 RCM의 예, CMR Surgical의 Versius(독립된 카트에 달린 팔 하나, 여러 팔을 포트 주위에 배치해 수술하는 모습). 사진: © Intuitive Surgical (<a href="https://www.intuitive.com">intuitive.com</a>), © CMR Surgical (<a href="https://cmrsurgical.com">cmrsurgical.com</a>)</figcaption>
+
+<p>소프트웨어적인 방식은 일반적으로 시리얼 매니퓰레이터를 사용하고 앞단에 복강경 수술 툴을 달게 됩니다.
+제가 석사 때 구성하고 제어한 로봇도 Franka Emika Panda 앞단에 복강경 수술 툴을 부착했습니다.</p>
+<p>RCM을 구현하기 위해서 먼저 툴을 기준으로 역기구학 해를 구하고, 그 해를 만족시키는 Panda 로봇팔의 역기구학 해를 구하는 2단계를 거쳤습니다.</p>
+<div class="admonition abstract">
+<p class="admonition-title">이 글에서 다루는 것</p>
+<ul>
+<li>시리얼 매니퓰레이터와 복강경 수술 툴 조합의 장점</li>
+<li>복강경 수술 툴의 동작 및 특성</li>
+<li>slit 관절 기구학 해석</li>
+<li>RCM 기구학 해석</li>
+<li>RCM 구동 로봇 테스트</li>
+</ul>
+</div>
+<h2 id="_1">시리얼 매니퓰레이터와 복강경 수술 툴 조합의 장점<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
+<p>dVRK는 모든 관절을 케이블로 움직입니다. Cable Driven 제어의 특성상 마찰에 의한 히스테리시스가 제어를 어렵게 합니다. 또한 케이블은 사용 횟수가 늘어날수록 늘어나기 때문에 제어의 비선형성이 더 커지게 됩니다.</p>
+<p>제 플랫폼은 앞단 2자유도만 케이블로 움직입니다. 뒷단 로봇팔의 7관절은 모터로 움직입니다. 전체로 보면 9자유도(7 + 도구 pitch·yaw, 여기에 집게 개폐)이고, 케이블 히스테리시스는 도구의 두 관절에만 영향을 줍니다.</p>
+<p>HW RCM은 기구적으로 위치가 고정되어 있어 환부에 따라 로봇 베이스를 옮겨줘야 하는 불편함이 있습니다. SW RCM은 이런 부분에서 상대적으로 자유롭습니다. 로봇 베이스를 옮기지 않고 원하는 위치로 RCM을 이동시킬 수 있습니다.</p>
+<p>상대적이라고 표현한 이유는 로봇 관절 한계 각도에 가깝게 RCM을 배치하면 원하는 work space를 확보할 수 없기 때문입니다.</p>
+<div class="figrow">
+<p><img alt="직접 만든 slit 관절 수술 도구를 단 Panda 두 대" src="../../../assets/img/08/platform-two-arms.jpg" />
+<img alt="수술 도구 CAD 렌더링" src="../../../assets/img/08/tool-render.jpg" /></p>
+</div>
+<figcaption>왼쪽: 플랫폼. 오른쪽: 도구. 뒤쪽에 구동부가 있고, 긴 샤프트 끝에 slit 관절과 집게가 달려 있습니다.</figcaption>
+
+<h2 id="_2">복강경 수술 툴의 동작 및 특성<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
+<h3 id="_3">복강경 수술 툴의 동작<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h3>
+<figure>
+<p><img alt="도구의 케이블 배치, slit 관절, 집게" src="../../../assets/img/01/slit-joint-tool.png" width="680" /></p>
+<figcaption>도구 구조. 모터 3개가 집게 1, 집게 2, slit 관절을 움직이고, 집게 케이블은 slit을 지나면서 서로 교차합니다.</figcaption>
+</figure>
+<ul>
+<li><strong>Dynamixel 모터 3개</strong>가 각자 케이블 하나씩으로 집게 1, 집게 2, slit 굽힘 관절을 움직입니다.</li>
+<li><strong>slit 관절은 pitch 방향으로 굽습니다.</strong> 두 집게를 같은 방향으로 돌리면 yaw가 되고, 서로 벌리면 집는 동작이 됩니다.</li>
+<li><strong>집게 케이블은 pitch 축에서 교차시켰습니다.</strong> 케이블을 비대칭으로 배치하면 slit이 굽을 때 한쪽 케이블만 늘어나서 장력 때문에 끊어질 수 있습니다. 교차시켜 두면 굽는 동안에도 길이가 거의 그대로입니다.</li>
+<li><strong>집게 2 케이블을 집게 1보다 위에</strong> 배치해서 케이블끼리의 마찰과 그 때문에 생기는 히스테리시스를 줄였습니다.</li>
+</ul>
+<p>제어 코드에서는 도구에 "function" 좌표(pitch, yaw, 집게 개폐)로 명령을 주고, 이걸 모터 관절 세 개의 값으로 바꿉니다.</p>
+<div class="arithmatex">\[
+q_8 = \text{pitch}, \qquad q_9 = \text{yaw} + \tfrac{\text{jaw}}{2}, \qquad q_{10} = \text{yaw} - \tfrac{\text{jaw}}{2}
+\]</div>
+<p>실제 도구가 움직이는 모습입니다.</p>
+<div class="figrow">
+<figure>
+<video controls="controls" loop="loop" muted="muted" playsinline="playsinline" poster="../../../assets/video/tool-wrist.jpg" preload="metadata">
+  <source src="../../../assets/video/tool-wrist.mp4" type="video/mp4">
+</video>
+<figcaption>Wrist: slit 관절을 굽히는 동작(pitch).</figcaption>
+</figure>
+<figure>
+<video controls="controls" loop="loop" muted="muted" playsinline="playsinline" poster="../../../assets/video/tool-jaw.jpg" preload="metadata">
+  <source src="../../../assets/video/tool-jaw.mp4" type="video/mp4">
+</video>
+<figcaption>Jaw: 두 집게를 같은 방향으로 돌리는 동작(yaw).</figcaption>
+</figure>
+<figure>
+<video controls="controls" loop="loop" muted="muted" playsinline="playsinline" poster="../../../assets/video/tool-open-close.jpg" preload="metadata">
+  <source src="../../../assets/video/tool-open-close.mp4" type="video/mp4">
+</video>
+<figcaption>Open/Close: 집게를 여닫는 동작.</figcaption>
+</figure>
+</div>
+<h3 id="_4">복강경 수술 툴의 특성<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h3>
+<p>복강경 수술 툴이 cable driven이다 보니 위치 제어 정확도가 완벽하지는 않았습니다.
+cable driven 위치 제어 정확도를 보정하는 많은 연구들이 있지만 제가 석사를 하는 동안에는 해당 연구를 진행하진 않았습니다.
+제가 사용한 복강경 수술 툴의 케이블 길이가 짧아 히스테리시스가 적었기 때문에 원하는 작업을 수행하는 정확도를 확보할 수 있었습니다.</p>
+<p>다만 반복 구동 중 케이블의 장력이 떨어지는 문제가 있었습니다. 9,000번쯤 반복해서 움직이고 나니 케이블이 늘어나서 장력이 풀렸습니다. 실험을 할 때는 주기적으로 장력을 조정해 주는 작업이 필요했습니다.</p>
+<h2 id="slit">slit 관절 기구학 해석<a class="headerlink" href="#slit" title="Permanent link">&para;</a></h2>
+<p>Slit 관절을 2개의 rotation 관절로 모델링했습니다. slit 관절 하나가 θ만큼 회전했다면 아래쪽 디스크가 θ/2, 위쪽 디스크가 θ/2만큼 회전한 것으로 해석하는 것입니다. 이 해석은 실제 구동 방식과 다른 부분이 있습니다. slit 관절은 굽으면서 케이블 장력에 의해 길이가 조금 짧아지기 때문에 사실상 두 개의 rotation 관절 사이에 하나의 linear 관절이 있는 셈입니다.</p>
+<figure>
+<p><img alt="slit 한 마디의 DH 파라미터" src="../../../assets/img/08/slit-dh.png" width="680" /></p>
+<figcaption>slit 한 마디의 DH 모델: z축으로 반각씩 두 번 회전하고 그 사이에 x축으로 한 번 이동합니다.</figcaption>
+</figure>
+<p>이 변화가 얼마나 되는지 직접 계산해 봤습니다. 관절 하나를 90°까지 굽혔을 때 모델 길이는 27.2 mm에서 27.175 mm로, 0.025 mm밖에 안 변했습니다.</p>
+<p>따라서 길이 변화는 무시해도 될 만큼 작기 때문에 linear 관절은 배제하고 기구학 해석을 진행했습니다.</p>
+<figure>
+<p><img alt="굽힘 0°~90°에서 slit 구간 길이" src="../../../assets/img/08/slit-length.png" width="520" /></p>
+<figcaption>굽힘 각도에 따른 slit 구간 길이: 곧을 때 27.2 mm, 90°에서 27.175 mm.</figcaption>
+</figure>
+<h2 id="rcm">RCM 기구학<a class="headerlink" href="#rcm" title="Permanent link">&para;</a></h2>
+<p>RCM을 구현하기 위해 2가지 스킬을 사용합니다.</p>
+<ol>
+<li>툴의 한 점을 RCM으로 설정하고, RCM을 기준으로 가상의 관절을 배치합니다.</li>
+<li>기구학 해석을 2단계로 나눠서 툴의 기구학을 풀고 이 해를 이용해 판다로봇의 기구학을 풉니다.</li>
+</ol>
+<h3 id="_5">가상관절 배치<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h3>
+<p>RCM을 기준으로 yaw, pitch, translation, roll, wrist 순으로 가상의 관절을 배치했습니다.</p>
+<figure>
+<p><img alt="RCM에서 손목까지 RCM 체인의 DH 파라미터" src="../../../assets/img/09/rcm-dh.png" width="700" /></p>
+<figcaption>RCM 체인: RCM → yaw → pitch → 이동 → roll → 손목. 모든 좌표계가 같은 회전 중심을 쓰기 때문에, 이 관절들이 어떤 값을 갖든 샤프트는 RCM을 지납니다.</figcaption>
+</figure>
+<p>RCM에서 툴의 end effector까지의 변환 <span class="arithmatex">\(T^{\text{RCM}}_{\text{ee}}\)</span>는 자연스럽게 <span class="arithmatex">\(f_1\)</span>으로 표현됩니다.</p>
+<div class="arithmatex">\[
+T^{\text{RCM}}_{\text{ee}} = f_1(q_y, q_p, q_t, q_r, q_{w_1}, q_{w_2})
+\]</div>
+<p>로봇의 베이스에서 end effector까지의 변환 <span class="arithmatex">\(T^{\text{base}}_{\text{ee}}\)</span>는 <span class="arithmatex">\(T^{\text{base}}_{\text{RCM}}\)</span>과 <span class="arithmatex">\(T^{\text{RCM}}_{\text{ee}}\)</span>의 곱으로 표현합니다.</p>
+<div class="arithmatex">\[
+T^{\text{base}}_{\text{ee}} = T^{\text{base}}_{\text{RCM}}\; T^{\text{RCM}}_{\text{ee}}
+\]</div>
+<h3 id="2-ik">2단계 IK<a class="headerlink" href="#2-ik" title="Permanent link">&para;</a></h3>
+<p>먼저 앞단(RCM에서 툴 끝까지)의 기구학을 풀고, 그 결과를 이용해 뒷단(로봇 base에서 flange까지)의 기구학을 풉니다.</p>
+<figure>
+<p><img alt="역기구학을 RCM에서 end-effector까지와 base에서 flange까지 두 부분으로 나눈 그림" src="../../../assets/img/09/rcm-ik-two-parts.png" width="560" /></p>
+<figcaption>역기구학을 두 부분으로 나눕니다. 앞단은 RCM에서 end-effector까지의 변환, 뒷단은 로봇 base에서 flange까지의 변환입니다.</figcaption>
+</figure>
+<h4 id="1-rcm-end-effector">1단계: 앞단 기구학 해석 (RCM → end-effector)<a class="headerlink" href="#1-rcm-end-effector" title="Permanent link">&para;</a></h4>
+<p>RCM 좌표계는 고정해 둡니다. 원하는 툴 끝 자세 <span class="arithmatex">\(T^{\text{base}}_{\text{ee}}\)</span>가 주어지면, 이를 RCM 좌표계 기준 자세로 바꿉니다.</p>
+<div class="arithmatex">\[
+T^{\text{RCM}}_{\text{ee}} = \big(T^{\text{base}}_{\text{RCM}}\big)^{-1}\, T^{\text{base}}_{\text{ee}}
+\]</div>
+<p>그다음 이 자세를 만족하는 앞단 관절값(yaw, pitch, 삽입, roll, 손목 관절 2개)을 수치적으로 구합니다.</p>
+<div class="arithmatex">\[
+(q_y, q_p, q_t, q_r, q_{w_1}, q_{w_2}) = f_1^{-1}\big(T^{\text{RCM}}_{\text{ee}}\big)
+\]</div>
+<figure>
+<p><img alt="RCM을 고정한 상태에서 원하는 자세를 향하는 수술 툴" src="../../../assets/img/09/rcm-ik-tool-frame.png" width="520" /></p>
+<figcaption>1단계. RCM을 고정한 상태에서, 원하는 자세(desired pose)를 만족하는 앞단 관절값을 구합니다.</figcaption>
+</figure>
+<h4 id="2-base-flange">2단계: 뒷단 기구학 해석 (base → flange)<a class="headerlink" href="#2-base-flange" title="Permanent link">&para;</a></h4>
+<p>1단계에서 구한 관절값 중 손목 관절 2개는 그대로 모터의 각도로 사용합니다. 나머지 yaw, pitch, 삽입, roll은 모터가 없는 가상의 관절이라 추가적인 가공이 필요합니다.</p>
+<p>flange는 Panda 로봇의 end-effector이자 툴의 base입니다. 먼저 이 가상관절 4개의 값으로 RCM 기준 flange의 자세를 구합니다.</p>
+<div class="arithmatex">\[
+T^{\text{RCM}}_{\text{flange}} = R(q_y)\, R(q_p)\, \mathrm{Trans}(q_t)\, R(q_r)
+\]</div>
+<p>여기에 base 기준 RCM 위치를 곱하면 flange가 있어야 할 자세가 나옵니다.</p>
+<div class="arithmatex">\[
+T^{\text{base}}_{\text{flange}} = T^{\text{base}}_{\text{RCM}}\; T^{\text{RCM}}_{\text{flange}}
+\]</div>
+<p>마지막으로 이 flange 자세를 만족하는 Panda 7관절의 값을 구합니다.</p>
+<div class="arithmatex">\[
+(q_1, \dots, q_7) = f_2^{-1}\big(T^{\text{base}}_{\text{flange}}\big)
+\]</div>
+<p>이렇게 두 단계로 나누면 1단계에서 구한 해는 항상 샤프트가 RCM을 지나기 때문에, RCM 제약이 자동으로 지켜집니다. 팔마다 따로 구한 캘리브레이션 보정값(6편)은 마지막에 Panda 관절값에 더합니다.</p>
+<h3 id="_6">시뮬레이션 검증<a class="headerlink" href="#_6" title="Permanent link">&para;</a></h3>
+<p>시뮬레이션에서 회전 중심을 고정해 둔 채 IK로 도구 끝을 움직여 보면 전형적인 RCM 동작이 나옵니다. 팔은 크게 움직이는데 샤프트는 계속 한 점을 지납니다.</p>
+<figure>
+<p><img alt="한 RCM 점을 지나는 Panda 자세들을 겹친 모습" src="../../../assets/img/09/rcm-motion-sim.png" width="560" /></p>
+<figcaption>RCM IK로 구한 Panda 자세들을 겹쳐 본 모습. 빨간 점이 가상 RCM이고, 모든 샤프트가 이 점을 지납니다.</figcaption>
+</figure>
+<h2 id="_7">검증과 계산 시간<a class="headerlink" href="#_7" title="Permanent link">&para;</a></h2>
+<p>IK는 다음의 순서로 검증했습니다.</p>
+<ol>
+<li>관절값을 랜덤으로 만듭니다.</li>
+<li>FK로 base에서 end-effector까지의 변환을 구합니다.</li>
+<li>그 변환으로 IK를 풉니다.</li>
+<li>IK로 나온 관절값을 다시 FK에 넣습니다.</li>
+<li>2단계와 4단계의 변환이 같은지 비교합니다.</li>
+</ol>
+<p>결과는 일치했습니다. 1,000번 풀었을 때 IK는 <strong>평균 19.38 ms</strong>(최소 14.32 ms, 최대 31.5 ms) 걸렸습니다.</p>
+<figure>
+<p><img alt="1,000회 시행의 IK 계산 시간" src="../../../assets/img/09/ik-time.png" width="620" /></p>
+<figcaption>랜덤 자세 1,000개에 대한 IK 계산 시간: 평균 19.38 ms, 범위 14.32~31.5 ms.</figcaption>
+</figure>
+<h2 id="rcm_1">RCM 구동 로봇 테스트<a class="headerlink" href="#rcm_1" title="Permanent link">&para;</a></h2>
+<p>실제로 RCM을 구현하기 위해서는 Task space 제어가 필수적입니다.</p>
+<p>Task space 제어에서 IK 푸는 횟수를 줄이면 RCM이 완벽하게 한 점으로 이루어지지 않습니다. 그렇다고 너무 촘촘하게 구성하면 path planning 시간이 너무 늘어납니다. 적절히 환부를 넓히지 않으면서 계산 속도를 빠르게 할 수 있는 타협이 필요했습니다.</p>
+<p>지금 연구를 한다면 아마 코드나 계산 과정을 최적화해서 훨씬 정교하면서도 빠르게 연산할 수 있을 거 같습니다.</p>
+<p>이 부분은 다음 주에 task space planning 파트로 나눠서 다룰 예정입니다.</p>
+<p>박스를 이용해 환부를 만들어서 테스트를 진행했습니다.</p>
+<figure>
+<video controls="controls" loop="loop" muted="muted" playsinline="playsinline" poster="../../../assets/video/rcm-test-1.jpg" preload="metadata">
+  <source src="../../../assets/video/rcm-test-1.mp4" type="video/mp4">
+</video>
+<figcaption>골판지 포트로 한 RCM 테스트.</figcaption>
+</figure>
+<figure>
+<video controls="controls" loop="loop" muted="muted" playsinline="playsinline" poster="../../../assets/video/rcm-test-2.jpg" preload="metadata">
+  <source src="../../../assets/video/rcm-test-2.mp4" type="video/mp4">
+</video>
+<figcaption>포트로 한 두 번째 RCM 테스트.</figcaption>
+</figure>
+<h2 id="_8">정리하며<a class="headerlink" href="#_8" title="Permanent link">&para;</a></h2>
+<ul>
+<li>툴 제어에만 케이블을 활용해서 hysteresis 영향을 도구로 한정했습니다.</li>
+<li>RCM을 구현하기 위해 RCM 기구학을 구성하고 가상관절과, 단계별 기구학 해석을 진행했습니다.</li>
+<li>시뮬레이션과 실제 환경에서 테스트를 진행했습니다.</li>
+</ul>
+<div class="series-nav">
+<p><strong>이전 글:</strong> <a href="../03-coppeliasim-and-dqn/">← 3. CoppeliaSim 시뮬레이션, reward 설계 변경, DQN으로 변경</a> · <strong>다음 글:</strong> 5. 작업 공간 궤적 계획 →</p>
+</div>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  맨위로
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="하단/푸터" >
+        
+          
+          <a href="../03-coppeliasim-and-dqn/" class="md-footer__link md-footer__link--prev" aria-label="이전: 3. CoppeliaSim 시뮬레이션, reward 설계 변경, DQN으로 변경">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                이전
+              </span>
+              <div class="md-ellipsis">
+                3. CoppeliaSim 시뮬레이션, reward 설계 변경, DQN으로 변경
+              </div>
+            </div>
+          </a>
+        
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      © 2022–2026 Hakyun Lee
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.sections", "navigation.indexes", "navigation.footer", "navigation.top", "content.code.copy", "toc.follow"], "search": "../../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "\ud074\ub9bd\ubcf4\ub4dc\uc5d0 \ubcf5\uc0ac\ub428", "clipboard.copy": "\ud074\ub9bd\ubcf4\ub4dc\ub85c \ubcf5\uc0ac", "search.result.more.one": "\uc774 \ubb38\uc11c\uc5d0\uc11c 1\uac1c\uc758 \uac80\uc0c9 \uacb0\uacfc \ub354 \ubcf4\uae30", "search.result.more.other": "\uc774 \ubb38\uc11c\uc5d0\uc11c #\uac1c\uc758 \uac80\uc0c9 \uacb0\uacfc \ub354 \ubcf4\uae30", "search.result.none": "\uac80\uc0c9\uc5b4\uc640 \uc77c\uce58\ud558\ub294 \ubb38\uc11c\uac00 \uc5c6\uc2b5\ub2c8\ub2e4", "search.result.one": "1\uac1c\uc758 \uc77c\uce58\ud558\ub294 \ubb38\uc11c", "search.result.other": "#\uac1c\uc758 \uc77c\uce58\ud558\ub294 \ubb38\uc11c", "search.result.placeholder": "\uac80\uc0c9\uc5b4\ub97c \uc785\ub825\ud558\uc138\uc694", "search.result.term.missing": "\ud3ec\ud568\ub418\uc9c0 \uc54a\uc740 \uac80\uc0c9\uc5b4", "select.version": "\ubc84\uc804 \uc120\ud0dd"}, "version": null}</script>
+    
+    
+      <script src="../../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+        <script src="../../../javascripts/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>

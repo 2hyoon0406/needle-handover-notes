@@ -1,0 +1,1275 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Testing the learned handover policy in CoppeliaSim, choosing the first grasp from V(s), moving from a Q-table to DQN, and shaping the reward with joint margin and an arm-crossing penalty.">
+      
+      
+        <meta name="author" content="Hakyun Lee">
+      
+      
+        <link rel="canonical" href="https://2hyoon0406.github.io/needle-handover-notes/posts/03-coppeliasim-and-dqn/">
+      
+      
+        <link rel="prev" href="../02-gridworld-q-learning/">
+      
+      
+        <link rel="next" href="../04-panda-surgical-robot/">
+      
+      
+        
+          <link rel="alternate" href="./" hreflang="en">
+        
+          <link rel="alternate" href="../../ko/posts/03-coppeliasim-and-dqn/" hreflang="ko">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>3. CoppeliaSim simulation, reward redesign, and the switch to DQN - Hakyun Lee — Research Notes</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Hakyun Lee — Research Notes">
+  <meta property="og:title" content="3. CoppeliaSim simulation, reward redesign, and the switch to DQN">
+  <meta property="og:description" content="Testing the learned handover policy in CoppeliaSim, choosing the first grasp from V(s), moving from a Q-table to DQN, and shaping the reward with joint margin and an arm-crossing penalty.">
+  <meta property="og:url" content="https://2hyoon0406.github.io/needle-handover-notes/posts/03-coppeliasim-and-dqn/">
+  <meta property="og:image" content="https://2hyoon0406.github.io/needle-handover-notes/assets/img/social/og-default.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="628">
+  <meta property="og:locale" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="3. CoppeliaSim simulation, reward redesign, and the switch to DQN">
+  <meta name="twitter:description" content="Testing the learned handover policy in CoppeliaSim, choosing the first grasp from V(s), moving from a Q-table to DQN, and shaping the reward with joint margin and an arm-crossing penalty.">
+  <meta name="twitter:image" content="https://2hyoon0406.github.io/needle-handover-notes/assets/img/social/og-default.jpg">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="deep-orange">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#coppeliasim-simulation-reward-redesign-and-the-switch-to-dqn" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Hakyun Lee — Research Notes" class="md-header__button md-logo" aria-label="Hakyun Lee — Research Notes" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18.41 4 16 6.41v.18L18.41 9H22v2h-4.41L16 9.41V12h-1a2 2 0 0 1-2-2V7.5H9.86c-.09.37-.24.72-.44 1.05L15.18 19H20a2 2 0 0 1 2 2v1H2v-1a2 2 0 0 1 2-2h6.61l-4.69-8.5a4.006 4.006 0 0 1-3.81-3A4 4 0 0 1 5 2.63c2.13-.55 4.31.73 4.86 2.87H13V3a2 2 0 0 1 2-2h1v2.59L17.59 2H22v2zM6 4.5a2 2 0 0 0-2 2 2 2 0 0 0 2 2 2 2 0 0 0 2-2 2 2 0 0 0-2-2"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Hakyun Lee — Research Notes
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              3. CoppeliaSim simulation, reward redesign, and the switch to DQN
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="deep-orange"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="deep-orange"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="../../ko/posts/03-coppeliasim-and-dqn/" hreflang="ko" class="md-select__link">
+              한국어
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Hakyun Lee — Research Notes" class="md-nav__button md-logo" aria-label="Hakyun Lee — Research Notes" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18.41 4 16 6.41v.18L18.41 9H22v2h-4.41L16 9.41V12h-1a2 2 0 0 1-2-2V7.5H9.86c-.09.37-.24.72-.44 1.05L15.18 19H20a2 2 0 0 1 2 2v1H2v-1a2 2 0 0 1 2-2h6.61l-4.69-8.5a4.006 4.006 0 0 1-3.81-3A4 4 0 0 1 5 2.63c2.13-.55 4.31.73 4.86 2.87H13V3a2 2 0 0 1 2-2h1v2.59L17.59 2H22v2zM6 4.5a2 2 0 0 0-2 2 2 2 0 0 0 2 2 2 2 0 0 0 2-2 2 2 0 0 0-2-2"/></svg>
+
+    </a>
+    Hakyun Lee — Research Notes
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Series: Suture Needle Handover with RL
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Series: Suture Needle Handover with RL
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../01-overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../02-gridworld-q-learning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. GridWorld and Q-learning for optimal grasping
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. CoppeliaSim, DQN and reward design
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. CoppeliaSim, DQN and reward design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#choosing-the-first-grasp-with-the-state-value" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Choosing the first grasp with the state value
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-coppeliasim-scene" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The CoppeliaSim scene
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-tools-crossed-during-handover" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The tools crossed during handover
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#other-problems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Other problems
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#too-many-optimal-actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Too many optimal actions!
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dqn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DQN
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ties-63-16-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ties: 63 → 16 → 2
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reward-design-1-joint-margin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reward design 1: joint margin
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Reward design 1: joint margin">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#in-the-reward-vs-as-a-tie-breaker" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In the reward vs. as a tie-breaker
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reward-design-2-arm-crossing-penalty-8-3-0" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reward design 2: arm-crossing penalty (8 → 3 → 0)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-reward-version-by-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The reward, version by version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-final-dqn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The final DQN
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#moving-to-gym-stable-baselines3-apr-2023" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Moving to gym + Stable-Baselines3 (Apr 2023)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#looking-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Looking back
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../04-panda-surgical-robot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Building a serial-manipulator surgical robot platform and RCM control
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#choosing-the-first-grasp-with-the-state-value" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Choosing the first grasp with the state value
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-coppeliasim-scene" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The CoppeliaSim scene
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-tools-crossed-during-handover" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The tools crossed during handover
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#other-problems" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Other problems
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#too-many-optimal-actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Too many optimal actions!
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dqn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        DQN
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#ties-63-16-2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ties: 63 → 16 → 2
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reward-design-1-joint-margin" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reward design 1: joint margin
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Reward design 1: joint margin">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#in-the-reward-vs-as-a-tie-breaker" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In the reward vs. as a tie-breaker
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#reward-design-2-arm-crossing-penalty-8-3-0" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Reward design 2: arm-crossing penalty (8 → 3 → 0)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-reward-version-by-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The reward, version by version
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-final-dqn" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The final DQN
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#moving-to-gym-stable-baselines3-apr-2023" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Moving to gym + Stable-Baselines3 (Apr 2023)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#looking-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Looking back
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="coppeliasim-simulation-reward-redesign-and-the-switch-to-dqn">CoppeliaSim simulation, reward redesign, and the switch to DQN<a class="headerlink" href="#coppeliasim-simulation-reward-redesign-and-the-switch-to-dqn" title="Permanent link">&para;</a></h1>
+<p class="post-meta">Series: Suture Needle Handover with RL · Part 3 of 8 · Work from Oct 2022 to Apr 2023</p>
+
+<p>A table of Q-values per state doesn't show whether the chosen grasp sequence can actually run on a robot (arms colliding, physically impossible motions and so on). So I tested the learned policy in the CoppeliaSim simulator. The first half of this post covers how the first grasp was chosen, the simulation results, and two problems the table of state values couldn't show: the robot arms crossing each other, and a coordinate-frame mismatch. The second half covers the move from tabular Q-learning to a deep Q-network (DQN), and how the reward was refined with joint margin and arm crossing.</p>
+<div class="admonition abstract">
+<p class="admonition-title">What this post covers</p>
+<ul>
+<li>Choosing the first grasp of a randomly placed needle from <span class="arithmatex">\(V(s) = \max_a Q(s,a)\)</span></li>
+<li>The CoppeliaSim scene, and the two arms crossing during handover</li>
+<li>Why up to 63 actions were "optimal", and the move to DQN (63 → 16 → 2)</li>
+<li>Reward design: joint margin and an arm-crossing penalty (crossings 8 → 3 → 0)</li>
+<li>Moving to gym + Stable-Baselines3, and the final DQN</li>
+</ul>
+</div>
+<h2 id="choosing-the-first-grasp-with-the-state-value">Choosing the first grasp with the state value<a class="headerlink" href="#choosing-the-first-grasp-with-the-state-value" title="Permanent link">&para;</a></h2>
+<p>The agent learned <em>which grasp to move to next</em>, but it never learned which point to grab on a needle lying on the table at an arbitrary pose. So what should the robot grab first when the needle appears somewhere new?</p>
+<p>This turned out to be simple. The value of a state, V(s), is the best Q-value among the actions available from it.</p>
+<div class="arithmatex">\[
+V(s) = \max_a Q(s, a)
+\]</div>
+<p>With a reward of −1 per step and γ = 1, <span class="arithmatex">\(V(s)\)</span> is essentially minus the number of handovers still needed from <span class="arithmatex">\(s\)</span>. So the rule (24 Oct 2022) was:</p>
+<ol>
+<li>Spawn the needle and compute which grasp points each arm can reach.</li>
+<li>Among those, grasp the one with the highest <span class="arithmatex">\(V(s)\)</span>, the fewest handovers left.</li>
+<li>From there, follow the policy.</li>
+</ol>
+<p>The first grasp can be chosen without extra training or enlarging the state space. The needle pose is already reflected in the list of reachable grasps, and the value function ranks that list.</p>
+<h2 id="the-coppeliasim-scene">The CoppeliaSim scene<a class="headerlink" href="#the-coppeliasim-scene" title="Permanent link">&para;</a></h2>
+<p>The CoppeliaSim scene had the two PSMs, a table and the needle. The relative pose between the needle and each arm was computed from the table-to-arm transforms.</p>
+<figure>
+<p><img alt="Two dVRK PSMs in CoppeliaSim over a table with a suture needle" src="../../assets/img/01/dvrk-coppeliasim.png" width="620" /></p>
+<figcaption>The CoppeliaSim scene: two dVRK PSMs and a table, with the needle spawned at a random pose.</figcaption>
+</figure>
+<figure>
+<video controls="controls" loop="loop" muted="muted" playsinline="playsinline" poster="../../assets/video/coppeliasim-handover-demo.jpg" preload="metadata">
+  <source src="../../assets/video/coppeliasim-handover-demo.mp4" type="video/mp4">
+</video>
+<figcaption>The learned policy running in CoppeliaSim: grasp a randomly placed needle, then hand it over until the target grip is reached.</figcaption>
+</figure>
+<div class="figrow">
+<p><img alt="Close view of both PSM tools and the needle" src="../../assets/img/05/psm-needle-scene.png" />
+<img alt="Both PSMs reaching toward a randomly placed needle" src="../../assets/img/05/psm-reach.png" /></p>
+</div>
+<figcaption>Close views of the tools and needle in the simulation.</figcaption>
+
+<h2 id="the-tools-crossed-during-handover">The tools crossed during handover<a class="headerlink" href="#the-tools-crossed-during-handover" title="Permanent link">&para;</a></h2>
+<p>Watching the runs showed something the table didn't: in some handovers the two tool tips were <strong>crossing</strong> each other to reach their grasps. With real instruments that pose could collide.</p>
+<figure>
+<p><img alt="The two tools crossing over each other during a simulated handover" src="../../assets/img/05/ee-cross.jpg" width="560" /></p>
+<figcaption>End-effectors crossing during a handover. Crossing wasn't reflected in the reward, so this handover got the same Q-value as the other candidates.</figcaption>
+</figure>
+<p>I fixed it by changing the reward model to penalise actions where the tools cross. The check and its results are in the reward design section below.</p>
+<h2 id="other-problems">Other problems<a class="headerlink" href="#other-problems" title="Permanent link">&para;</a></h2>
+<p>Setting up the simulation came with a small coordinate-frame problem. My simulator was based on the JHU CoppeliaSim simulator for the dVRK, and the frames I used for inverse kinematics didn't match the frames in the simulator's part files. I fixed it by changing the frames in SolidWorks to match my kinematics.</p>
+<h2 id="too-many-optimal-actions">Too many optimal actions!<a class="headerlink" href="#too-many-optimal-actions" title="Permanent link">&para;</a></h2>
+<p>Separately from the simulation, the tabular Q-learning agent had converged (Part 2), but it was hard to pick a single action to execute: in many states dozens of actions shared the maximum Q-value.</p>
+<p>I counted, for each state, how many actions had the maximum Q-value. Up to <strong>63</strong> were tied.</p>
+<figure>
+<p><img alt="Number of tied optimal actions per state, up to 63" src="../../assets/img/06/ties-63.jpg" width="560" /></p>
+<figcaption>Number of actions sharing the best Q-value in each state (Nov 2022). Some states had 63.</figcaption>
+</figure>
+<p>Many of the actions with the same score differed only in handover orientation or grasping angle, and those differences don't change the number of handovers. A reward model that only counts steps therefore can't rank them. Several policies sharing a score doesn't mean the training is wrong, but the robot still has to pick one. When different grasp poses tied, an extra criterion was needed to choose between them.</p>
+<p>Part of the 63, though, came from the agent not learning properly. In the first implementation the environment checked range of motion with IK first and let the agent choose only among reachable actions. Unreachable actions were then never selected, so they were never explored, and their Q-values stayed at the initial value of 0. The actions that were taken earned −1 per handover, so their Q-values were negative. The untouched 0-valued actions ended up as the maximum and were counted as optimal alongside the real ones.</p>
+<p>So I changed the order inside a step. The agent <strong>chooses the action first</strong>, then IK and the joint limits decide whether it's possible and what reward it gets. Unreachable actions now get selected, get penalised and get proper Q-value updates, and the agent learns reachability through the reward.</p>
+<h2 id="dqn">DQN<a class="headerlink" href="#dqn" title="Permanent link">&para;</a></h2>
+<p>I rewrote the agent as a PyTorch DQN and put the IK check inside the step.</p>
+<p>The reinforcement-learning setup and the state and action definitions used for the DQN are shown below.</p>
+<figure>
+<p><img alt="Reinforcement-learning setup: agent and environment, action and reward" src="../../assets/img/06/rl-concept.png" width="640" /></p>
+<figcaption>The reinforcement-learning setup. The agent (the two-arm robot) chooses an action, and the environment (the needle on the table) returns a reward.</figcaption>
+</figure>
+<figure>
+<p><img alt="State definition: grasping point, grasping angle, grasping hand" src="../../assets/img/06/state-definition.png" width="640" /></p>
+<figcaption>State definition: the grasping pose (grasping point, grasping angle) and the grasping hand.</figcaption>
+</figure>
+<figure>
+<p><img alt="Action definition: handover pose" src="../../assets/img/06/action-definition.png" width="680" /></p>
+<figcaption>Action definition: the handover pose consists of grasping point, grasping angle, grasping hand and handover orientation.</figcaption>
+</figure>
+<h2 id="ties-63-16-2">Ties: 63 → 16 → 2<a class="headerlink" href="#ties-63-16-2" title="Permanent link">&para;</a></h2>
+<p>With the step reordered and the bug fixed, the ties shrank.</p>
+<div class="figrow">
+<p><img alt="Tied best actions after the restructure: up to 16" src="../../assets/img/06/ties-16.jpg" />
+<img alt="Tied best actions with DQN: up to 2" src="../../assets/img/06/ties-2.jpg" /></p>
+</div>
+<figcaption>Number of tied best actions per state (5 Dec 2022). Left: the restructured GridWorld, up to 16. Right: DQN, up to 2.</figcaption>
+
+<p>The remaining ties were resolved later by adding joint margin to the reward, which left exactly one best action.</p>
+<h2 id="reward-design-1-joint-margin">Reward design 1: joint margin<a class="headerlink" href="#reward-design-1-joint-margin" title="Permanent link">&para;</a></h2>
+<p>I took joint margin into account because of the real environment the reinforcement-learning policy has to run in.</p>
+<p><strong>A reward designed with sim-to-real error in mind</strong></p>
+<p>Testing on a real robot brings problems that are hard to reproduce in a simulator, such as small position-control errors and slip between the needle and the gripper at the moment of grasping. So even if an action is feasible in simulation, it is not a good choice when it sits close to the robot's joint limits.</p>
+<p>So I made the policy pick grasp points that maximise joint margin.</p>
+<h3 id="in-the-reward-vs-as-a-tie-breaker">In the reward vs. as a tie-breaker<a class="headerlink" href="#in-the-reward-vs-as-a-tie-breaker" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>Approach</th>
+<th>How</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>In the reward</strong></td>
+<td>Higher reward the larger the margin at each step</td>
+<td>Hardly affected training speed. Even with a large weight, the optimal number of handovers didn't grow.</td>
+</tr>
+<tr>
+<td><strong>As a tie-breaker after training</strong></td>
+<td>Round the learned Q-values to one decimal place, then among the tied best actions pick the one with the largest margin</td>
+<td>One best action per state, with no change in the number of handovers</td>
+</tr>
+</tbody>
+</table>
+<p>Before trying the reward version I had two worries. The agent might trade an extra handover for a bit more margin, and I'd have to choose the weight. In practice neither was a problem. The margin reward used in the experiments was small next to the per-step cost and was applied at every step.</p>
+<h2 id="reward-design-2-arm-crossing-penalty-8-3-0">Reward design 2: arm-crossing penalty (8 → 3 → 0)<a class="headerlink" href="#reward-design-2-arm-crossing-penalty-8-3-0" title="Permanent link">&para;</a></h2>
+<p>The tool crossing found in the simulation videos above was fixed by adding a cross check to the reward. Results on 20 starting states:</p>
+<table>
+<thead>
+<tr>
+<th>Configuration</th>
+<th>Crossings in 20 states</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Basic DQN</td>
+<td>8</td>
+</tr>
+<tr>
+<td>+ joint margin</td>
+<td>3</td>
+</tr>
+<tr>
+<td>+ joint margin + cross check</td>
+<td><strong>0</strong></td>
+</tr>
+</tbody>
+</table>
+<p>The check is deliberately simple. In the final code, a handover counts as crossing when the two arms' x-distances from their RCM to the target sum to more than 0.534 m, a sign that the arms are reaching across each other. It's a geometric test for this setup, cheap enough to run on every step. In the tests every crossing disappeared. Training speed also stays almost the same.</p>
+<div class="figrow">
+<p><img alt="Two simulated Panda arms facing each other" src="../../assets/img/07/dual-panda-scene.png" />
+<img alt="Tools meeting at the needle during a handover in simulation" src="../../assets/img/07/handover-no-cross.png" /></p>
+</div>
+<figcaption>Left: the bimanual Panda scene added in March 2023. Right: a simulated handover from the March 2023 cross-check experiments.</figcaption>
+
+<h2 id="the-reward-version-by-version">The reward, version by version<a class="headerlink" href="#the-reward-version-by-version" title="Permanent link">&para;</a></h2>
+<p>The core is the same from start to finish: each handover costs something, so fewer is better. Joint margin and crossing were added to this base reward in turn.</p>
+<table>
+<thead>
+<tr>
+<th>Version</th>
+<th>Per step</th>
+<th>Unreachable grasp</th>
+<th>Extras</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Oct 2022 – Feb 2023</td>
+<td>−1</td>
+<td>−1, stay in place</td>
+<td>−10 for choosing the current state, +10 at target</td>
+</tr>
+<tr>
+<td>Thesis proposal (spring 2023)</td>
+<td>−1</td>
+<td>−2</td>
+<td>+2 × joint margin; −5 if the tools cross, +5 if not; +100 for reaching the target in one go</td>
+</tr>
+<tr>
+<td>Thesis (Dec 2023)</td>
+<td>−1</td>
+<td>−100, stay in place</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Final code (Jan 2024)</td>
+<td>−2 + margin / 4π, −1 more if crossing</td>
+<td>−5</td>
+<td>+100 if the start is already the target</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-final-dqn">The final DQN<a class="headerlink" href="#the-final-dqn" title="Permanent link">&para;</a></h2>
+<p>The settings used in the thesis. Training ran in the gym + Stable-Baselines3 setup above.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Setting</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Network</td>
+<td>Q-net 3 → 128 → 160, ReLU. Input is the state as three integers (point, hand, angle)</td>
+</tr>
+<tr>
+<td>Target network</td>
+<td>updated every 20 episodes</td>
+</tr>
+<tr>
+<td>Loss / optimiser</td>
+<td>smooth L1 / Adam, learning rate 5 × 10⁻⁴</td>
+</tr>
+<tr>
+<td>Discount</td>
+<td>γ = 0.98</td>
+</tr>
+<tr>
+<td>Exploration</td>
+<td>ε 0.9 → 0.1, −1 × 10⁻⁴ per episode</td>
+</tr>
+<tr>
+<td>Replay</td>
+<td>buffer 50,000, batch 32, training starts after 2,000 transitions</td>
+</tr>
+<tr>
+<td>Episodes</td>
+<td>10,000</td>
+</tr>
+<tr>
+<td>Training time</td>
+<td>about 3 minutes (RTX 3070, Ryzen 7 5800X)</td>
+</tr>
+</tbody>
+</table>
+<figure>
+<p><img alt="DQN reward over 10,000 episodes" src="../../assets/img/02/dqn-learning-curve.png" width="560" /></p>
+<figcaption>Episode reward of the final DQN over 10,000 episodes.</figcaption>
+</figure>
+<p>On 100,000 random needle poses in simulation it needed one handover in 41,543 cases (41%), two in 30,112 (30%) and three in only 9, the rare cases where the arm that has to end up holding the needle isn't the one the first grasp suggested.</p>
+<p>The video below summarises the path to the final model in simulation.</p>
+<figure>
+<video controls="controls" loop="loop" muted="muted" playsinline="playsinline" poster="../../assets/video/reward-design-demo.jpg" preload="metadata">
+  <source src="../../assets/video/reward-design-demo.mp4" type="video/mp4">
+</video>
+<figcaption>Simulated handovers compared across reward designs (about 2 min 20 s).</figcaption>
+</figure>
+<p>The video has two parts.</p>
+<ul>
+<li><strong>First part: cases with 0 to 3 handovers</strong>
+  <span class="sub">With the needle at a random pose on the table, the robot first grasps the reachable state with the highest value. The video then shows one case for each number of handovers (0, 1, 2 and 3) needed to reach the goal grasp.</span></li>
+<li><strong>Second part: three reward models compared</strong>
+  <span class="sub">(1) Without joint margin, the two end-effectors cross and collide during handover. (2) With joint margin, crossings are fewer but some remain. (3) With joint margin and cross-checking, the final model, no crossing occurs.</span></li>
+</ul>
+<h2 id="moving-to-gym-stable-baselines3-apr-2023">Moving to gym + Stable-Baselines3 (Apr 2023)<a class="headerlink" href="#moving-to-gym-stable-baselines3-apr-2023" title="Permanent link">&para;</a></h2>
+<p>At first the training loop was my own code. Later I rebuilt the training environment with gym and SB3. The environment became a <code>gym.Env</code> subclass with <code>__init__</code> (initial state, action and observation spaces), <code>step</code>, <code>reset</code> and an empty <code>render</code> (CoppeliaSim did the visualising).</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="n">env</span> <span class="o">=</span> <span class="n">HandoverEnv</span><span class="p">()</span>          <span class="c1"># class handover(gym.Env)</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">model</span> <span class="o">=</span> <span class="n">DQN</span><span class="p">(</span><span class="s2">"MlpPolicy"</span><span class="p">,</span> <span class="n">env</span><span class="p">)</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">model</span><span class="o">.</span><span class="n">learn</span><span class="p">(</span><span class="n">total_timesteps</span><span class="o">=...</span><span class="p">)</span>
+</code></pre></div>
+<p>With Stable-Baselines3, training is those three lines, hyperparameters can come from RL Zoo, and swapping DQN for A2C, PPO, SAC, TD3 or another algorithm is a one-word change. The model with the fewest handovers and no crossings trained in <strong>about 3 minutes</strong>.</p>
+<h2 id="looking-back">Looking back<a class="headerlink" href="#looking-back" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>The value function can choose the first grasp.</strong> <span class="arithmatex">\(V(s)\)</span> answered "where do I start?" without changing the state space.</li>
+<li><strong>Simulation found what the reward was missing.</strong> Tool crossing, invisible in the Q-table, was obvious on video, and a crossing term went into the reward.</li>
+<li><strong>I revised the reward model.</strong> Joint margin, which matters on a real robot, was missing from the reward design, and unexplored actions were distorting the learning results.</li>
+<li><strong>Extra reward terms improved the grasp poses.</strong> With margin and crossing terms the number of handovers didn't grow, and the policy picked poses with large joint margin and no crossing.</li>
+<li><strong>Standard interfaces make comparing algorithms easy.</strong> gym + SB3 made it simple to try other algorithms and cut training to minutes.</li>
+</ul>
+<div class="series-nav">
+<p><strong>Previous:</strong> <a href="../02-gridworld-q-learning/">← 2. GridWorld Modelling and Q-learning for Optimal-Point Grasping of a Suture Needle</a> · <strong>Next:</strong> <a href="../04-panda-surgical-robot/">4. Building a serial-manipulator surgical robot platform and RCM control →</a></p>
+</div>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../02-gridworld-q-learning/" class="md-footer__link md-footer__link--prev" aria-label="Previous: 2. GridWorld and Q-learning for optimal grasping">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                2. GridWorld and Q-learning for optimal grasping
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../04-panda-surgical-robot/" class="md-footer__link md-footer__link--next" aria-label="Next: 4. Building a serial-manipulator surgical robot platform and RCM control">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                4. Building a serial-manipulator surgical robot platform and RCM control
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      © 2022–2026 Hakyun Lee
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.indexes", "navigation.footer", "navigation.top", "content.code.copy", "toc.follow"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+        <script src="../../javascripts/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>
