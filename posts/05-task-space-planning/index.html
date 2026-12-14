@@ -1,0 +1,1002 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Why every tool motion was planned in task space around the remote centre of motion, and how I modified the cubic spline with two virtual waypoints so each move starts and ends with zero velocity and zero acceleration.">
+      
+      
+        <meta name="author" content="Hakyun Lee">
+      
+      
+        <link rel="canonical" href="https://2hyoon0406.github.io/needle-handover-notes/posts/05-task-space-planning/">
+      
+      
+        <link rel="prev" href="../04-panda-surgical-robot/">
+      
+      
+      
+        
+          <link rel="alternate" href="./" hreflang="en">
+        
+          <link rel="alternate" href="../../ko/posts/05-task-space-planning/" hreflang="ko">
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.7.7">
+    
+    
+      
+        <title>5. Task-space control of a bimanual manipulator - Hakyun Lee — Research Notes</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.ec1eaa64.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.ab4e12ef.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+    
+    
+      <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+    
+      <link rel="stylesheet" href="../../stylesheets/extra.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Hakyun Lee — Research Notes">
+  <meta property="og:title" content="5. Task-space control of a bimanual manipulator">
+  <meta property="og:description" content="Why every tool motion was planned in task space around the remote centre of motion, and how I modified the cubic spline with two virtual waypoints so each move starts and ends with zero velocity and zero acceleration.">
+  <meta property="og:url" content="https://2hyoon0406.github.io/needle-handover-notes/posts/05-task-space-planning/">
+  <meta property="og:image" content="https://2hyoon0406.github.io/needle-handover-notes/assets/img/social/og-default.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="628">
+  <meta property="og:locale" content="en_US">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="5. Task-space control of a bimanual manipulator">
+  <meta name="twitter:description" content="Why every tool motion was planned in task space around the remote centre of motion, and how I modified the cubic spline with two virtual waypoints so each move starts and ends with zero velocity and zero acceleration.">
+  <meta name="twitter:image" content="https://2hyoon0406.github.io/needle-handover-notes/assets/img/social/og-default.jpg">
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="deep-orange">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#task-space-control-of-a-bimanual-manipulator" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Hakyun Lee — Research Notes" class="md-header__button md-logo" aria-label="Hakyun Lee — Research Notes" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18.41 4 16 6.41v.18L18.41 9H22v2h-4.41L16 9.41V12h-1a2 2 0 0 1-2-2V7.5H9.86c-.09.37-.24.72-.44 1.05L15.18 19H20a2 2 0 0 1 2 2v1H2v-1a2 2 0 0 1 2-2h6.61l-4.69-8.5a4.006 4.006 0 0 1-3.81-3A4 4 0 0 1 5 2.63c2.13-.55 4.31.73 4.86 2.87H13V3a2 2 0 0 1 2-2h1v2.59L17.59 2H22v2zM6 4.5a2 2 0 0 0-2 2 2 2 0 0 0 2 2 2 2 0 0 0 2-2 2 2 0 0 0-2-2"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Hakyun Lee — Research Notes
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              5. Task-space control of a bimanual manipulator
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="blue-grey" data-md-color-accent="deep-orange"  aria-label="Dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="blue-grey" data-md-color-accent="deep-orange"  aria-label="Light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+      <div class="md-header__option">
+  <div class="md-select">
+    
+    <button class="md-header__button md-icon" aria-label="Select language">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35 8.07 10.32 7.3 9.19 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11zM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2zm-2.62 7 1.62-4.33L19.12 17z"/></svg>
+    </button>
+    <div class="md-select__inner">
+      <ul class="md-select__list">
+        
+          <li class="md-select__item">
+            <a href="./" hreflang="en" class="md-select__link">
+              English
+            </a>
+          </li>
+        
+          <li class="md-select__item">
+            <a href="../../ko/posts/05-task-space-planning/" hreflang="ko" class="md-select__link">
+              한국어
+            </a>
+          </li>
+        
+      </ul>
+    </div>
+  </div>
+</div>
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Hakyun Lee — Research Notes" class="md-nav__button md-logo" aria-label="Hakyun Lee — Research Notes" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18.41 4 16 6.41v.18L18.41 9H22v2h-4.41L16 9.41V12h-1a2 2 0 0 1-2-2V7.5H9.86c-.09.37-.24.72-.44 1.05L15.18 19H20a2 2 0 0 1 2 2v1H2v-1a2 2 0 0 1 2-2h6.61l-4.69-8.5a4.006 4.006 0 0 1-3.81-3A4 4 0 0 1 5 2.63c2.13-.55 4.31.73 4.86 2.87H13V3a2 2 0 0 1 2-2h1v2.59L17.59 2H22v2zM6 4.5a2 2 0 0 0-2 2 2 2 0 0 0 2 2 2 2 0 0 0 2-2 2 2 0 0 0-2-2"/></svg>
+
+    </a>
+    Hakyun Lee — Research Notes
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Series: Suture Needle Handover with RL
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Series: Suture Needle Handover with RL
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../01-overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    1. Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../02-gridworld-q-learning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    2. GridWorld and Q-learning for optimal grasping
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../03-coppeliasim-and-dqn/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    3. CoppeliaSim, DQN and reward design
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../04-panda-surgical-robot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    4. Building a serial-manipulator surgical robot platform and RCM control
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. Task-space control of a bimanual manipulator
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    5. Task-space control of a bimanual manipulator
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#task-space-trajectory-planning-under-the-rcm-constraint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task space trajectory planning under the RCM constraint
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Task space trajectory planning under the RCM constraint">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#joint-space-planning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Joint space planning
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-space-planning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task space planning
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#velocity-and-acceleration-control-at-the-start-and-end-points-using-a-cubic-spline-and-virtual-waypoints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Velocity and acceleration control at the start and end points using a cubic spline and virtual waypoints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#boundary-conditions-of-the-cubic-spline-zero-velocity-and-acceleration-at-the-start-and-end-points" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Boundary conditions of the cubic spline: zero velocity and acceleration at the start and end points
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#extending-the-boundary-conditions-with-virtual-waypoints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Extending the boundary conditions with virtual waypoints
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#task-space-trajectory-planning-under-the-rcm-constraint" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task space trajectory planning under the RCM constraint
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Task space trajectory planning under the RCM constraint">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#joint-space-planning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Joint space planning
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#task-space-planning" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Task space planning
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#velocity-and-acceleration-control-at-the-start-and-end-points-using-a-cubic-spline-and-virtual-waypoints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Velocity and acceleration control at the start and end points using a cubic spline and virtual waypoints
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#boundary-conditions-of-the-cubic-spline-zero-velocity-and-acceleration-at-the-start-and-end-points" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Boundary conditions of the cubic spline: zero velocity and acceleration at the start and end points
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#extending-the-boundary-conditions-with-virtual-waypoints" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Extending the boundary conditions with virtual waypoints
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<h1 id="task-space-control-of-a-bimanual-manipulator">Task-space control of a bimanual manipulator<a class="headerlink" href="#task-space-control-of-a-bimanual-manipulator" title="Permanent link">&para;</a></h1>
+<p class="post-meta">Series: Suture Needle Handover with RL · Part 5 of 8 · Work from Feb to Dec 2023</p>
+
+<p>Implementing the RCM motion of the serial manipulator covered in the previous note requires task-space control. That is because the RCM kinematic analysis gives the joint values for a single end-effector pose.</p>
+<p>This note covers a trajectory designed, with a modified cubic spline, so that velocity and acceleration are zero at the start and end points.</p>
+<div class="admonition abstract">
+<p class="admonition-title">What this post covers</p>
+<ul>
+<li>Task space trajectory planning under the RCM constraint</li>
+<li>Velocity and acceleration control at the start and end points using a cubic spline and virtual waypoints</li>
+<li>Boundary conditions of the cubic spline: zero velocity and acceleration at the start and end points</li>
+</ul>
+</div>
+<h2 id="task-space-trajectory-planning-under-the-rcm-constraint">Task space trajectory planning under the RCM constraint<a class="headerlink" href="#task-space-trajectory-planning-under-the-rcm-constraint" title="Permanent link">&para;</a></h2>
+<p>As explained in the previous note on the RCM, an essential element of MIS is the RCM, motion about the port.</p>
+<p>From a planning point of view, let's look at why task-space planning is needed through the difference between joint space and task space.</p>
+<h3 id="joint-space-planning">Joint space planning<a class="headerlink" href="#joint-space-planning" title="Permanent link">&para;</a></h3>
+<p>There is an initial point and an end point, and the joint values corresponding to those points are controlled to follow a given trajectory over time.</p>
+<figure>
+<video controls="controls" loop="loop" muted="muted" playsinline="playsinline" poster="../../assets/video/joint-space-planning.jpg" preload="metadata">
+  <source src="../../assets/video/joint-space-planning.mp4" type="video/mp4">
+</video>
+<figcaption>Joint space planning example (a simplified 2D model). The start and end poses pass through the RCM, but in between, where only the joint values are interpolated, the shaft leaves the RCM.</figcaption>
+</figure>
+<p>In joint space planning you can see that the RCM does not hold between waypoints. Forward kinematics is nonlinear in the joint values, so interpolated values of the 9-DOF joints do not always satisfy the RCM.</p>
+<h3 id="task-space-planning">Task space planning<a class="headerlink" href="#task-space-planning" title="Permanent link">&para;</a></h3>
+<p>The pose of the robot's end-effector is controlled to the desired shape at every instant.</p>
+<figure>
+<video controls="controls" loop="loop" muted="muted" playsinline="playsinline" poster="../../assets/video/task-space-planning.jpg" preload="metadata">
+  <source src="../../assets/video/task-space-planning.mp4" type="video/mp4">
+</video>
+<figcaption>Task space planning example (same model, same start and goal poses). The IK is solved at every point on the path, so the shaft passes through the RCM throughout the motion.</figcaption>
+</figure>
+<p>Waypoints for the end-effector pose are computed in task space, and the value of each joint is then obtained from them through the RCM inverse kinematics. Getting the joint values through these two steps satisfies the RCM condition.</p>
+<p><strong>I planned the path in task space to keep the RCM. Being able to set the tool tip to move in a straight line toward the needle also made the path easy to predict.</strong></p>
+<h2 id="velocity-and-acceleration-control-at-the-start-and-end-points-using-a-cubic-spline-and-virtual-waypoints">Velocity and acceleration control at the start and end points using a cubic spline and virtual waypoints<a class="headerlink" href="#velocity-and-acceleration-control-at-the-start-and-end-points-using-a-cubic-spline-and-virtual-waypoints" title="Permanent link">&para;</a></h2>
+<p>The robot arms are controlled in the following order.</p>
+<pre class="mermaid"><code>flowchart TD
+  A["Start / goal pose&lt;br/&gt;of the tool tip&lt;br/&gt;(RCM frame)"] --&gt; B["Task-space path&lt;br/&gt;position: straight line&lt;br/&gt;orientation: slerp"]
+  B --&gt; C["Sample N poses"]
+  C --&gt; D["RCM IK at every sample&lt;br/&gt;→ 9 joint values"]
+  D --&gt; E["Segment times from&lt;br/&gt;joint motion and max speed"]
+  E --&gt; F["Cubic spline per joint&lt;br/&gt;+ 2 virtual waypoints"]
+  F --&gt; G["Position, velocity,&lt;br/&gt;acceleration per waypoint"]
+  G --&gt; H["Franka joint trajectory&lt;br/&gt;controller (ROS)"]
+  G --&gt; I["Wrist motors&lt;br/&gt;(Dynamixel, 100 Hz)"]</code></pre>
+<ol>
+<li><strong>Path.</strong> Position is interpolated along a straight line and orientation by spherical linear interpolation (slerp), so the tool rotates about a single axis at a steady rate.</li>
+<li><strong>Samples.</strong> With the defaults (<code>tf_init = 1.5</code>, <code>t_step = 0.5</code>) a move is sampled at four poses. The time is a sampling parameter here, not the real duration.</li>
+<li><strong>RCM IK.</strong> Each sample goes through <code>ik_RCM_cartesian</code>, and the per-joint calibration offsets (covered in a later research note on robot calibration) are added.</li>
+<li>
+<p><strong>Timing.</strong> Each segment gets the time it needs for its largest joint change at <code>max_dq = 0.5 rad/s</code>, with a floor of 0.5 s:</p>
+<div class="arithmatex">\[
+h_i = \max\!\left(\frac{\max_j |q_{j,i+1} - q_{j,i}|}{\dot q_{\max}},\; 0.5\ \text{s}\right)
+\]</div>
+<p>That is why the waypoint times in the plots below are uneven (0, 1.235, 2.792, 4.433 s) on large moves and fall on a 0.5 s grid on small ones.</p>
+</li>
+<li>
+<p><strong>Spline.</strong> Each of the 9 joints is fitted with the modified cubic spline described next.</p>
+</li>
+<li>
+<p><strong>Execution.</strong> The 7 Panda joints go to the Franka <code>position_joint_trajectory_controller</code> as a <code>FollowJointTrajectory</code> goal: one point per waypoint, each with position, velocity and acceleration. The tool's wrist joints are sampled from the same spline every 10 ms and sent to the Dynamixel motors in a parallel thread, and the jaw opens or closes along its own cubic over the same duration.</p>
+</li>
+</ol>
+<h2 id="boundary-conditions-of-the-cubic-spline-zero-velocity-and-acceleration-at-the-start-and-end-points">Boundary conditions of the cubic spline: zero velocity and acceleration at the start and end points<a class="headerlink" href="#boundary-conditions-of-the-cubic-spline-zero-velocity-and-acceleration-at-the-start-and-end-points" title="Permanent link">&para;</a></h2>
+<p>Between waypoints <span class="arithmatex">\(t_i\)</span> and <span class="arithmatex">\(t_{i+1}\)</span>, with <span class="arithmatex">\(h_i = t_{i+1} - t_i\)</span> and <span class="arithmatex">\(\tau = t - t_i\)</span>, each joint follows a cubic:</p>
+<div class="arithmatex">\[
+s_i(\tau) = a_i + b_i\tau + c_i\tau^2 + d_i\tau^3
+\]</div>
+<p>Requiring the spline to pass through every waypoint and to have continuous velocity and acceleration gives the familiar tridiagonal system in the <span class="arithmatex">\(c_i\)</span>:</p>
+<div class="arithmatex">\[
+h_{i-1}c_{i-1} + 2(h_{i-1}+h_i)\,c_i + h_i c_{i+1} = 3\left(\frac{a_{i+1}-a_i}{h_i} - \frac{a_i-a_{i-1}}{h_{i-1}}\right)
+\]</div>
+<p>After that, <span class="arithmatex">\(d_i = (c_{i+1}-c_i)/3h_i\)</span> and <span class="arithmatex">\(b_i = (a_{i+1}-a_i)/h_i - h_i(2c_i + c_{i+1})/3\)</span>.</p>
+<p>With <span class="arithmatex">\(n+1\)</span> waypoints there are <span class="arithmatex">\(n+1\)</span> unknowns <span class="arithmatex">\(c_i\)</span> but only <span class="arithmatex">\(n-1\)</span> equations. <strong>Two conditions are left, one per end</strong>, and you have to choose whether to use a velocity or an acceleration condition:</p>
+<table>
+<thead>
+<tr>
+<th>Boundary condition</th>
+<th>Start/end velocity</th>
+<th>Start/end acceleration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Natural (<span class="arithmatex">\(c_0 = c_n = 0\)</span>)</td>
+<td>free, generally ≠ 0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Clamped (<span class="arithmatex">\(b_0 = b_n = 0\)</span>)</td>
+<td>0</td>
+<td>free, generally ≠ 0</td>
+</tr>
+</tbody>
+</table>
+<p>A natural spline makes the robot start <em>already moving</em>. A clamped spline starts at rest but with a step in acceleration at <span class="arithmatex">\(t=0\)</span>, which means an unbounded jerk. The Panda checks joint velocity, acceleration and jerk against its limits, so neither option is a good way to start or stop an arm.</p>
+<h2 id="extending-the-boundary-conditions-with-virtual-waypoints">Extending the boundary conditions with virtual waypoints<a class="headerlink" href="#extending-the-boundary-conditions-with-virtual-waypoints" title="Permanent link">&para;</a></h2>
+<p>The fix is to give the spline two more unknowns. I insert a <strong>virtual waypoint</strong> at the midpoint of the first segment and another at the midpoint of the last:</p>
+<div class="arithmatex">\[
+t_a = \tfrac{1}{2}(t_0 + t_1), \qquad t_b = \tfrac{1}{2}(t_{n-1} + t_n)
+\]</div>
+<p>Their times are fixed but their positions are unknown. That adds two unknowns, which pays for two extra boundary conditions. Now both ends can have zero acceleration <strong>and</strong> zero velocity.</p>
+<p><strong>Start.</strong> Set <span class="arithmatex">\(c_0 = 0\)</span> (zero acceleration). Zero start velocity, <span class="arithmatex">\(b_0 = 0\)</span>, then fixes the virtual point's position:</p>
+<div class="arithmatex">\[
+b_0 = \frac{a_1-a_0}{h_0} - \frac{h_0(2c_0+c_1)}{3} = 0 \;\;\Rightarrow\;\; a_1 = a_0 + \frac{h_0^2}{3}c_1
+\]</div>
+<p>Substituting this <span class="arithmatex">\(a_1\)</span> into the first two rows of the tridiagonal system removes it as an unknown. Row 1 picks up an extra <span class="arithmatex">\(h_0(h_0+h_1)/h_1\)</span> on its diagonal and its right side becomes <span class="arithmatex">\(3(a_2-a_0)/h_1\)</span>. Row 2's coefficient on <span class="arithmatex">\(c_1\)</span> becomes <span class="arithmatex">\(h_1 - h_0^2/h_1\)</span>.</p>
+<p><strong>End.</strong> Same idea. With <span class="arithmatex">\(c_n = 0\)</span>, zero end velocity gives</p>
+<div class="arithmatex">\[
+a_{n-1} = a_n + \frac{h_{n-1}^2}{3}c_{n-1}
+\]</div>
+<p>which is substituted into the last two rows.</p>
+<p>The result is still one small linear system per joint. Solve it for the <span class="arithmatex">\(c_i\)</span>, recover the two virtual positions from the formulas above, then compute <span class="arithmatex">\(b_i\)</span> and <span class="arithmatex">\(d_i\)</span> as usual. Here is the core of my <code>way_points()</code>:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="c1"># insert virtual waypoints at the midpoints of the first and last segments</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="n">ta</span> <span class="o">=</span> <span class="p">(</span><span class="n">tf</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">tf</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="o">/</span> <span class="mi">2</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">tb</span> <span class="o">=</span> <span class="p">(</span><span class="n">tf</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="n">tf</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">])</span> <span class="o">/</span> <span class="mi">2</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="c1"># ... build the tridiagonal A, b ...</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="n">A</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span><span class="p">;</span>  <span class="n">A</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="mi">1</span>            <span class="c1"># c_0 = c_n = 0  -&gt; zero acceleration at both ends</span>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="c1"># start: eliminate the unknown virtual point a_1 using b_0 = 0</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="n">A</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">+=</span> <span class="n">h</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">h</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">h</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="o">/</span> <span class="n">h</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="n">A</span><span class="p">[</span><span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">]</span>  <span class="o">=</span> <span class="n">h</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">h</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">**</span><span class="mi">2</span> <span class="o">/</span> <span class="n">h</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="n">b</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="mi">3</span> <span class="o">*</span> <span class="p">(</span><span class="n">q</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">-</span> <span class="n">q</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">/</span> <span class="n">h</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="n">b</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">=</span> <span class="mi">3</span> <span class="o">*</span> <span class="p">(</span><span class="n">q</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span> <span class="o">-</span> <span class="n">q</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span> <span class="o">/</span> <span class="n">h</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">-</span> <span class="mi">3</span> <span class="o">*</span> <span class="p">(</span><span class="n">q</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="o">-</span> <span class="n">q</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">/</span> <span class="n">h</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="c1"># end: same with a_{n-1}</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="n">A</span><span class="p">[</span><span class="o">-</span><span class="mi">3</span><span class="p">,</span> <span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="o">-=</span> <span class="n">h</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">**</span><span class="mi">2</span> <span class="o">/</span> <span class="n">h</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="n">A</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">,</span> <span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="o">+=</span> <span class="p">(</span><span class="mi">1</span> <span class="o">+</span> <span class="n">h</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">/</span> <span class="n">h</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">])</span> <span class="o">*</span> <span class="n">h</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="n">b</span><span class="p">[</span><span class="o">-</span><span class="mi">3</span><span class="p">]</span> <span class="o">+=</span> <span class="mi">3</span> <span class="o">*</span> <span class="n">q</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">/</span> <span class="n">h</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a><span class="n">b</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span>  <span class="o">=</span> <span class="mi">3</span> <span class="o">*</span> <span class="p">(</span><span class="n">q</span><span class="p">[</span><span class="o">-</span><span class="mi">3</span><span class="p">]</span> <span class="o">-</span> <span class="n">q</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span> <span class="o">/</span> <span class="n">h</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a><span class="n">c</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">A</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a><span class="n">q</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>  <span class="o">=</span> <span class="n">q</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>  <span class="o">+</span> <span class="n">h</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">**</span><span class="mi">2</span>  <span class="o">*</span> <span class="n">c</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>  <span class="o">/</span> <span class="mi">3</span>   <span class="c1"># recover the virtual waypoints</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="n">q</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="o">=</span> <span class="n">q</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="n">h</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">**</span><span class="mi">2</span> <span class="o">*</span> <span class="n">c</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span> <span class="o">/</span> <span class="mi">3</span>
+</code></pre></div>
+<p>To check the derivation I ported the function as written and compared it with SciPy's <code>CubicSpline</code> on the same waypoints. They agree at every waypoint, and the start and end velocity and acceleration are zero down to the <span class="arithmatex">\(10^{-15}\)</span> place.</p>
+<figure>
+<p><img alt="Natural, clamped and virtual-waypoint cubic splines through the same four waypoints" src="../../assets/img/10/spline-bc-comparison.png" /></p>
+<figcaption>The same four waypoints with three boundary conditions. Natural (green, dotted) starts already moving. Clamped (orange, dashed) starts at rest but jumps to −0.35 rad/s² at t = 0. The virtual-waypoint spline (blue) starts and ends with zero velocity and acceleration; open circles mark the two solved virtual waypoints. Illustrative waypoints shaped like one joint of a real move; the waypoint times are those of the real plot below.</figcaption>
+</figure>
+<p>However, when both velocity and acceleration are brought to zero at both ends within the same time, the peak velocity and acceleration in the middle can be higher than the clamped spline's (here −0.40 against −0.35 rad/s²). So I set the segment times from the joint speed limit instead of using a fixed value.</p>
+<p>The plots I made at the time, from the real controller code, show the same shape on real moves:</p>
+<figure>
+<p><img alt="Joint position, velocity and acceleration of a planned move with virtual waypoints" src="../../assets/img/10/spline-1.png" /></p>
+<p><img alt="A second joint of a planned move" src="../../assets/img/10/spline-2.png" /></p>
+<figcaption>Two joints of a real planned move. The waypoints at 0.618 s and 3.613 s are the virtual waypoints, exactly halfway through the first and last segments. Velocity and acceleration are zero at both ends; acceleration is piecewise linear, as a cubic spline's must be.</figcaption>
+</figure>
+<figure>
+<p><img alt="A longer move on a 0.5 s grid with virtual waypoints at 0.25 s and 7.25 s" src="../../assets/img/10/spline-3.png" /></p>
+<figcaption>A longer move. Every segment hit the 0.5 s minimum, so the waypoints fall on a 0.5 s grid, and the virtual waypoints land at 0.25 s and 7.25 s.</figcaption>
+</figure>
+<p>I set the waypoint spacing within the robot's velocity and acceleration limits and drew the graphs. The velocity and acceleration were obtained well, without diverging.</p>
+<p><strong>This week I covered task space planning for satisfying the RCM kinematics.</strong></p>
+<p><strong>For task space planning I designed the trajectory with a cubic spline and virtual waypoints, and controlled the velocity and acceleration to zero at the start and end points.</strong></p>
+<div class="series-nav">
+<p><strong>Previous:</strong> <a href="../04-panda-surgical-robot/">← 4. Building a serial-manipulator surgical robot platform and RCM control</a> · <strong>Next:</strong> 6. Calibration →</p>
+</div>
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../04-panda-surgical-robot/" class="md-footer__link md-footer__link--prev" aria-label="Previous: 4. Building a serial-manipulator surgical robot platform and RCM control">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                4. Building a serial-manipulator surgical robot platform and RCM control
+              </div>
+            </div>
+          </a>
+        
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      © 2022–2026 Hakyun Lee
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.sections", "navigation.indexes", "navigation.footer", "navigation.top", "content.code.copy", "toc.follow"], "search": "../../assets/javascripts/workers/search.2c215733.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.d7400e89.min.js"></script>
+      
+        <script src="../../javascripts/mathjax.js"></script>
+      
+        <script src="https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js"></script>
+      
+    
+  </body>
+</html>
